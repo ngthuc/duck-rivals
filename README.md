@@ -78,6 +78,10 @@ Workflow `.github/workflows/deploy-client.yml` build và deploy client mỗi khi
 1. Repo → *Settings → Pages → Build and deployment → Source: **GitHub Actions***.
 2. (Tuỳ chọn) Khi đã có server: *Settings → Secrets and variables → Actions → Variables* → thêm `SERVER_URL` (vd. `https://api.example.com`). Không đặt = bản Pages chạy standalone.
 
+## Cài đặt như ứng dụng (PWA)
+
+Client có `manifest.webmanifest`, icon và service worker (`client_duck-rivals/public/`), nên Chrome/Android cho **Cài đặt ứng dụng** (WebAPK) và game mở lại được khi offline. Service worker chỉ cache file tĩnh của game; request tới server (`/ping`, `/sync`, WebSocket…) không bao giờ bị cache. Khi đổi cách cache, tăng `CACHE` trong `public/sw.js`.
+
 ## Giao thức
 
 HTTP: `GET /ping` · `GET /leaderboard` · `POST /sync` (`SyncRequest` → `SyncResponse`).
