@@ -1,0 +1,57 @@
+name: Deploy client to GitHub Pages
+
+# Client luôn được deploy, kể cả khi chưa có server: không có VITE_SERVER_URL thì client chạy standalone.
+on:
+  push:
+    branches: [master, main]
+    paths:
+      - 'client_duck-rivals/**'
+      - 'lib_game-core/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'nx.json'
+      - 'tsconfig.base.json'
+      - '.github/workflows/deploy-client.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx nx run lib_game-core:test
+      - name: Build client
+        run: npx nx run client_duck-rivals:build
+        env:
+          # Trang chạy ở https://<user>.github.io/<repo>/
+          VITE_BASE: /${{ github.event.repository.name }}/
+          # Tuỳ chọn: đặt Repository variable SERVER_URL (vd. https://api.example.com) khi đã có server.
+          VITE_SERVER_URL: ${{ vars.SERVER_URL }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: client_duck-rivals/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

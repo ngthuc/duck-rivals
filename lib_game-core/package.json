@@ -1,0 +1,26 @@
+{
+  "name": "@duck-rivals/lib-game-core",
+  "version": "0.1.0",
+  "nx": {
+    "name": "lib_game-core"
+  },
+  "private": true,
+  "type": "module",
+  "description": "Luật chơi + mô phỏng đua authoritative, dùng chung cho client (standalone) và server",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

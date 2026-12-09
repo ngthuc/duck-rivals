@@ -1,0 +1,27 @@
+{
+  "name": "@duck-rivals/client-duck-rivals",
+  "version": "0.1.0",
+  "nx": {
+    "name": "client_duck-rivals"
+  },
+  "private": true,
+  "type": "module",
+  "description": "Client React (mobile first) – chạy online với server hoặc standalone với IndexedDB",
+  "scripts": {
+    "dev": "vite",
+    "start": "vite preview --host",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@duck-rivals/lib-game-core": "*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.2"
+  }
+}
