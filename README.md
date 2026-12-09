@@ -1,6 +1,6 @@
 # 🦆 Duck Rivals
 
-Game đua vịt nhiều người chơi để học mô hình **Authoritative Game Server**: client chỉ gửi *ý định* (đổi làn, lao tới), server là nơi duy nhất quyết định vị trí, va chạm, người thắng và bảng xếp hạng.
+Game đua vịt nhiều người chơi để học mô hình **Authoritative Game Server**: client chỉ gửi *ý định* (đổi làn, bấm buff), server là nơi duy nhất quyết định vị trí, va chạm, người thắng và bảng xếp hạng.
 
 ## Cấu trúc mono-repo (Nx)
 

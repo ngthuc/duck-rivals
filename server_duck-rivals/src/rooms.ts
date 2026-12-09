@@ -18,7 +18,7 @@ export class RoomManager {
     const pid = h.room.join(name, 'human', cfg);
     if (pid === null) return null;
     h.clients.set(pid, send);
-    send({ t: 'joined', pid, obstacles: h.room.obstacles });
+    send({ t: 'joined', pid, obstacles: h.room.obstacles, pickups: h.room.pickups });
     return { roomId: h.room.id, pid };
   }
 
