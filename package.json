@@ -1,0 +1,22 @@
+{
+  "name": "duck-rivals",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Duck Rivals – game đua vịt học Authoritative Game Server (Nx monorepo)",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "workspaces": ["lib_*", "client_*", "server_*"],
+  "scripts": {
+    "dev:client": "nx run client_duck-rivals:dev",
+    "dev:server": "nx run server_duck-rivals:dev",
+    "build": "nx run-many -t build",
+    "typecheck": "nx run-many -t typecheck",
+    "test": "nx run-many -t test",
+    "graph": "nx graph"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "nx": "^24.1.1",
+    "typescript": "^6.0.0"
+  }
+}
