@@ -1,6 +1,8 @@
 name: Deploy client to GitHub Pages
 
 # Client luôn được deploy, kể cả khi chưa có server: không có VITE_SERVER_URL thì client chạy standalone.
+#  - Tự động: push lên master/main (chỉ khi file liên quan thay đổi).
+#  - Thủ công: Actions → "Deploy client to GitHub Pages" → Run workflow → chọn nhánh bất kỳ ở ô "Use workflow from".
 on:
   push:
     branches: [master, main]
@@ -13,6 +15,11 @@ on:
       - 'tsconfig.base.json'
       - '.github/workflows/deploy-client.yml'
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Deploy lên GitHub Pages sau khi build (bỏ chọn = chỉ build kiểm tra)'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -21,7 +28,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -47,6 +54,7 @@ jobs:
 
   deploy:
     needs: build
+    if: github.event_name == 'push' || inputs.deploy
     runs-on: ubuntu-latest
     environment:
       name: github-pages

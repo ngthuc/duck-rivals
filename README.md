@@ -71,6 +71,10 @@ Logic nằm ở `client_duck-rivals/src/net/connectivity.ts`.
 
 Workflow `.github/workflows/deploy-client.yml` build và deploy client mỗi khi đẩy lên `master`/`main`, **bất kể đã có server hay chưa**.
 
+- **Tự động:** push lên `master`/`main`.
+- **Thủ công:** *Actions → Deploy client to GitHub Pages → Run workflow*, chọn **nhánh bất kỳ** ở ô *Use workflow from*. Bỏ chọn `deploy` nếu chỉ muốn build kiểm tra.
+- Lưu ý: nút *Run workflow* chỉ xuất hiện sau khi file workflow có trên nhánh mặc định. Môi trường `github-pages` mặc định chỉ cho deploy từ nhánh mặc định; muốn deploy từ nhánh khác, vào *Settings → Environments → github-pages → Deployment branches* và thêm nhánh (hoặc chọn *No restriction*).
+
 1. Repo → *Settings → Pages → Build and deployment → Source: **GitHub Actions***.
 2. (Tuỳ chọn) Khi đã có server: *Settings → Secrets and variables → Actions → Variables* → thêm `SERVER_URL` (vd. `https://api.example.com`). Không đặt = bản Pages chạy standalone.
 
