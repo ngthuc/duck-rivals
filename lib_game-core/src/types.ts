@@ -5,7 +5,11 @@ export type TeamId = 'A' | 'B';
 export type CharId = (typeof CHAR_IDS)[number];
 export type KartId = (typeof KART_IDS)[number];
 export type RoomState = 'WAITING' | 'COUNTDOWN' | 'RUNNING' | 'FINISHED' | 'SETTLED';
-export type ObstacleType = 'banana' | 'rock' | 'crate' | 'duckie';
+/** Chướng ngại: rock/crate/duckie = va chạm; peel (vỏ chuối) / husk (râu bắp) = gây trơn, xoay xe 3 vòng. */
+export type ObstacleType = 'peel' | 'husk' | 'rock' | 'crate' | 'duckie';
+/** Vật phẩm tăng tốc: chuối, bắp (bắp mạnh và lâu hơn). */
+export type PickupKind = 'banana' | 'corn';
+export interface Pickup { id: number; s: number; lane: number; kind: PickupKind }
 
 export interface Cosmetics { char: CharId; kart: KartId }
 export interface Obstacle { id: number; s: number; lane: number; type: ObstacleType }
@@ -13,12 +17,17 @@ export interface Obstacle { id: number; s: number; lane: number; type: ObstacleT
 export interface RosterEntry { id: number; name: string; team?: TeamId; bot: boolean; cfg: Cosmetics }
 export interface PlayerSnap {
   id: number; s: number; x: number; v: number;
-  st: 0 | 1; fin: 0 | 1; dash: 0 | 1; dcd: number; rank: number;
+  st: 0 | 1; fin: 0 | 1; dash: 0 | 1; rank: number;
+  /** 1 = đang tăng tốc nhờ vật phẩm. */
+  bo: 0 | 1;
+  /** Đang trượt: phần thời gian trượt còn lại 0..1 (0 = không trượt). Client xoay xe 3 vòng theo giá trị này. */
+  sl: number;
 }
 
 export type GameEvent =
   | { k: 'hit'; id: number; type: ObstacleType; s: number; x: number; t: number }
   | { k: 'bump'; a: number; v: number; s: number; x: number; strong: boolean; t: number }
+  | { k: 'pickup'; id: number; item: number; kind: PickupKind; s: number; x: number; t: number }
   | { k: 'dash'; id: number; t: number }
   | { k: 'finish'; id: number; rank: number; t: number };
 
@@ -33,6 +42,8 @@ export interface Snapshot {
   tick: number; t: number; state: RoomState; cd: number; rt: number; mode: Mode;
   players: PlayerSnap[]; roster: RosterEntry[]; ev: GameEvent[]; log: string[];
   result: RaceResult | null;
+  /** Nút buff đội: bf = giây còn lại của đợt đang mở (0 = đóng), bn = giây tới đợt mở kế tiếp. */
+  bf: number; bn: number;
 }
 
 /** Ý định của client – server không tin bất cứ thứ gì khác (vị trí, tốc độ…). */
@@ -62,6 +73,6 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'hello_ok' }
   | { t: 'name_taken' }
-  | { t: 'joined'; pid: number; obstacles: Obstacle[] }
+  | { t: 'joined'; pid: number; obstacles: Obstacle[]; pickups: Pickup[] }
   | { t: 'snap'; s: Snapshot }
   | { t: 'error'; msg: string };

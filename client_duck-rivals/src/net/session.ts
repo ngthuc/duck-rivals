@@ -1,5 +1,5 @@
 import { createFixedLoop, RaceRoom } from '@duck-rivals/lib-game-core';
-import type { ClientMsg, Cosmetics, InputMsg, Mode, Obstacle, RaceResult, RosterEntry, ServerMsg } from '@duck-rivals/lib-game-core';
+import type { ClientMsg, Cosmetics, InputMsg, Mode, Obstacle, Pickup, RaceResult, RosterEntry, ServerMsg } from '@duck-rivals/lib-game-core';
 import { wsUrl } from './connectivity';
 import { NetBuffer } from './netBuffer';
 
@@ -9,6 +9,7 @@ export interface Session {
   mode: Mode;
   pid: number;
   obstacles: Obstacle[];
+  pickups: Pickup[];
   buf: NetBuffer;
   closed: boolean;
   send(m: InputMsg): void;
@@ -28,7 +29,7 @@ export function startLocalSession(mode: Mode, name: string, cfg: Cosmetics, onSe
   const loop = createFixedLoop(() => { buf.push(room.step()); if (room.done) setTimeout(() => loop.stop(), 600); });
   loop.start();
   const s: Session = {
-    kind: 'local', mode, pid, obstacles: room.obstacles, buf, closed: false,
+    kind: 'local', mode, pid, obstacles: room.obstacles, pickups: room.pickups, buf, closed: false,
     send: (m) => room.input(pid, m),
     retrySettle: () => { room.settle(); return [`settle() bỏ qua — đã SETTLED (SETNX settled:${room.id} = 0)`]; },
     close: () => { s.closed = true; loop.stop(); },
@@ -61,7 +62,7 @@ export function startWsSession(mode: Mode, name: string, sid: string, cfg: Cosme
       if (m.t === 'joined') {
         clearTimeout(timer);
         session = {
-          kind: 'ws', mode, pid: m.pid, obstacles: m.obstacles, buf, closed: false,
+          kind: 'ws', mode, pid: m.pid, obstacles: m.obstacles, pickups: m.pickups, buf, closed: false,
           send: (i) => send({ t: 'input', m: i }),
           retrySettle: () => [`settle() bỏ qua — server đã SETTLED (idempotent)`],
           close: () => { session!.closed = true; ws.close(); },

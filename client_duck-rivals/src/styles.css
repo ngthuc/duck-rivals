@@ -100,6 +100,10 @@ canvas.sv{display:block;margin:0 auto;touch-action:none}
 .mini i{position:absolute;left:1px;width:10px;height:10px;border-radius:50%;border:1.5px solid #fff;transition:top .1s linear}
 .mini::after{content:'🏁';position:absolute;top:-18px;left:-2px;font-size:13px}
 .btnDash{position:absolute;pointer-events:auto;right:22px;bottom:64px;width:84px;height:84px;border-radius:50%;border:4px solid #fff;background:radial-gradient(#ffb347,#e8590c);font:800 15px 'Baloo 2';color:#fff;box-shadow:0 6px 0 #8a2f00,0 10px 24px #000a;overflow:hidden}
+.btnDash{filter:grayscale(.85) brightness(.8);transition:filter .15s}
+.btnDash.armed,.btnDash.mine{filter:none}
+.btnDash.armed{animation:btnPulse .45s ease-in-out infinite alternate}
+@keyframes btnPulse{from{transform:scale(1);box-shadow:0 6px 0 #8a2f00,0 0 0 0 #ffd23fcc,0 10px 24px #000a}to{transform:scale(1.1);box-shadow:0 6px 0 #8a2f00,0 0 0 14px #ffd23f00,0 10px 24px #000a}}
 .btnDash:active{transform:translateY(4px)}
 .btnDash .cd{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#000a var(--p,0deg),transparent 0)}
 .hFin{left:0;right:0;top:250px;text-align:center}

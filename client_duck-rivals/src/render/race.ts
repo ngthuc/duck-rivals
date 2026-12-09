@@ -1,5 +1,5 @@
-import { LANES, TRACK_LENGTH } from '@duck-rivals/lib-game-core';
-import type { Cosmetics, GameEvent, Obstacle, RosterEntry, TeamId } from '@duck-rivals/lib-game-core';
+import { LANES, SLIP, TRACK_LENGTH } from '@duck-rivals/lib-game-core';
+import type { Cosmetics, GameEvent, Obstacle, Pickup, RosterEntry, TeamId } from '@duck-rivals/lib-game-core';
 import type { Sample } from '../net/netBuffer';
 import { buildLayers, drawStack } from './stack';
 
@@ -25,7 +25,8 @@ export class RaceRenderer {
   private sprites: Record<string, HTMLCanvasElement> = {};
   /** Gọi khi chính mình bị trúng chướng ngại (để UI chớp đỏ). */
   onSelfHit?: () => void;
-  constructor(private cv: HTMLCanvasElement, private pid: number, private obstacles: Obstacle[]) {
+  private taken = new Set<number>();
+  constructor(private cv: HTMLCanvasElement, private pid: number, private obstacles: Obstacle[], private pickups: Pickup[]) {
     cv.width = W * DPR; cv.height = H * DPR;
     this.ctx = cv.getContext('2d')!;
   }
@@ -42,9 +43,22 @@ export class RaceRenderer {
     const camS = sm.pl[this.pid]?.s ?? 0;
     if (e.k === 'hit') {
       const x = RL + LW * (e.x + 0.5), y = BASEY - (e.s - camS);
-      const cols = { banana: 'rgba(255,225,60,', rock: 'rgba(170,170,180,', crate: 'rgba(190,130,70,', duckie: 'rgba(255,215,50,' }[e.type];
+      const slip = e.type === 'peel' || e.type === 'husk';
+      const cols = { peel: 'rgba(255,225,60,', husk: 'rgba(120,200,90,', rock: 'rgba(170,170,180,', crate: 'rgba(190,130,70,', duckie: 'rgba(255,215,50,' }[e.type];
       for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, v = 50 + Math.random() * 120; this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0.55, m: 0.55, r: 3 + Math.random() * 3, c: cols, solid: true }); }
-      if (e.id === this.pid) { this.shake = 9; this.onSelfHit?.(); this.texts.push({ x, y: y - 40, l: 0.8, t: 'ÚI!', c: '#ff6a7a' }); }
+      if (e.id === this.pid) { this.shake = slip ? 5 : 9; this.onSelfHit?.(); this.texts.push({ x, y: y - 40, l: 0.9, t: slip ? 'TRƠN RỒI!' : 'ÚI!', c: slip ? '#fff27a' : '#ff6a7a' }); }
+    } else if (e.k === 'pickup') {
+      const x = RL + LW * (e.x + 0.5), y = BASEY - (e.s - camS), corn = e.kind === 'corn';
+      if (e.id === this.pid) this.taken.add(e.item);
+      for (let i = 0; i < 10; i++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 110; this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, l: 0.5, m: 0.5, r: 2.5 + Math.random() * 2.5, c: corn ? 'rgba(255,200,40,' : 'rgba(255,240,90,', solid: true }); }
+      if (e.id === this.pid) this.texts.push({ x, y: y - 40, l: 0.9, t: corn ? 'SIÊU TỐC! 🌽' : 'TĂNG TỐC! 🍌', c: corn ? '#ffd23f' : '#fff27a' });
+    } else if (e.k === 'dash') {
+      // Nổ ở đuôi xe: vịt nhanh tay nhất nhận buff.
+      const q = sm.pl[e.id]; if (!q) return;
+      const x = RL + LW * (q.x + 0.5), y = BASEY - (q.s - camS) + 30;
+      for (let i = 0; i < 34; i++) { const a = Math.PI * (0.15 + Math.random() * 0.7), v = 80 + Math.random() * 260; this.parts.push({ x, y, vx: Math.cos(a) * v * (Math.random() < 0.5 ? -1 : 1) * 0.8, vy: Math.sin(a) * v, l: 0.6, m: 0.6, r: 3 + Math.random() * 6, c: Math.random() < 0.4 ? 'rgba(255,245,200,' : Math.random() < 0.5 ? 'rgba(255,170,40,' : 'rgba(255,90,30,', solid: true }); }
+      this.texts.push({ x, y: y - 56, l: 1, t: e.id === this.pid ? 'BUFF! 🔥' : 'ĐỐI THỦ BUFF!', c: e.id === this.pid ? '#ffd23f' : '#ff8a5c' });
+      if (e.id === this.pid) this.shake = 8;
     } else if (e.k === 'bump') {
       const y = BASEY - (e.s - camS), x = RL + LW * (e.x + 0.5);
       for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, v = 60 + Math.random() * 140; this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0.45, m: 0.45, r: 2.5 + Math.random() * 2.5, c: 'rgba(255,240,150,', solid: true }); }
@@ -69,12 +83,17 @@ export class RaceRenderer {
       const vx = (p.x - (this.prevX[p.id] ?? p.x)) / Math.max(0.001, dt); this.prevX[p.id] = p.x;
       let tl = lerp(this.tilt[p.id] ?? 0, clamp(vx * 0.045, -0.4, 0.4), 0.3); this.tilt[p.id] = tl;
       if (p.st) tl += Math.sin(now / 45) * 0.45;
+      if (p.sl > 0) {
+        tl = (1 - p.sl) * SLIP.spins * 6.2832; // trượt: xoay đúng 3 vòng trong thời gian trượt
+        if (Math.random() < 0.8) this.parts.push({ x: px + (Math.random() - 0.5) * 30, y: py + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 40, vy: 10 + Math.random() * 20, l: 0.5, m: 0.5, r: 4 + Math.random() * 4, c: 'rgba(210,210,220,' });
+      }
+      if (p.bo && Math.random() < 0.8) this.parts.push({ x: px + (Math.random() - 0.5) * 12, y: py + 22, vx: (Math.random() - 0.5) * 20, vy: 140, l: 0.35, m: 0.35, r: 3 + Math.random() * 4, c: 'rgba(255,225,70,' });
       if (p.v > 80 && Math.random() < 0.55) this.parts.push({ x: px + (Math.random() - 0.5) * 14, y: py + 20, vx: (Math.random() - 0.5) * 14, vy: 30 + Math.random() * 30, l: 0.45, m: 0.45, r: 3 + Math.random() * 3, c: 'rgba(230,200,150,' });
-      if (p.dash) this.parts.push({ x: px + (Math.random() - 0.5) * 10, y: py + 24, vx: (Math.random() - 0.5) * 20, vy: 120, l: 0.3, m: 0.3, r: 4 + Math.random() * 4, c: 'rgba(255,170,40,' });
+      if (p.dash) for (let i = 0; i < 2; i++) this.parts.push({ x: px + (Math.random() - 0.5) * 12, y: py + 26, vx: (Math.random() - 0.5) * 50, vy: 150 + Math.random() * 80, l: 0.4, m: 0.4, r: 4 + Math.random() * 6, c: Math.random() < 0.5 ? 'rgba(255,200,60,' : 'rgba(255,90,30,' });
       c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(px + 6, py + 8, 22, 27, tl, 0, 6.2832); c.fill();
       if (r.team) { c.strokeStyle = TEAM_COL[r.team]; c.lineWidth = 3.5; c.globalAlpha = 0.9; c.beginPath(); c.ellipse(px, py + 2, 25, 31, 0, 0, 6.2832); c.stroke(); c.globalAlpha = 1; }
       if (p.id === this.pid) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.setLineDash([5, 5]); c.beginPath(); c.ellipse(px, py + 2, 29, 35, 0, 0, 6.2832); c.stroke(); c.setLineDash([]); }
-      c.save(); c.translate(px, py); c.rotate(tl); if (p.st && Math.floor(now / 70) % 2) c.globalAlpha = 0.6; c.drawImage(this.sprite(r.cfg), -30, -52, 60, 88); c.restore();
+      c.save(); c.translate(px, py); c.rotate(tl); if (p.st && !p.sl && Math.floor(now / 70) % 2) c.globalAlpha = 0.6; c.drawImage(this.sprite(r.cfg), -30, -52, 60, 88); c.restore();
       c.font = '800 11px Nunito,sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.75)';
       const nm = p.id === this.pid ? '▼ BẠN' : r.name; c.strokeText(nm, px, py - 52); c.fillStyle = p.id === this.pid ? '#ffd23f' : '#fff'; c.fillText(nm, px, py - 52);
     }
@@ -87,7 +106,7 @@ export class RaceRenderer {
       q.y -= 40 * dt; c.globalAlpha = Math.min(1, q.l * 3); c.font = '800 22px "Baloo 2",sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#000a'; c.strokeText(q.t, q.x, q.y); c.fillStyle = q.c; c.fillText(q.t, q.x, q.y); c.globalAlpha = 1;
     }
     c.restore();
-    if (me.dash) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; for (let i = 0; i < 10; i++) { const x = Math.random() * W, y = Math.random() * H; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 60 + Math.random() * 60); c.stroke(); } }
+    if (me.dash || me.bo) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; for (let i = 0; i < 10; i++) { const x = Math.random() * W, y = Math.random() * H; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 60 + Math.random() * 60); c.stroke(); } }
   }
 
   // ---------- thế giới ----------
@@ -115,6 +134,7 @@ export class RaceRenderer {
     for (let k = 1; k < LANES; k++) { c.beginPath(); c.moveTo(RL + k * LW, 0); c.lineTo(RL + k * LW, H); c.stroke(); }
     c.setLineDash([]);
     this.checker(c, 0, camS, false); this.checker(c, TRACK_LENGTH, camS, true);
+    for (const k of this.pickups) { if (this.taken.has(k.id) || k.s < sBot - 30 || k.s > sTop + 30) continue; this.pickup(c, k, laneX(k.lane), BASEY - (k.s - camS), now); }
     for (const o of this.obstacles) { if (o.s < sBot - 30 || o.s > sTop + 30) continue; this.obstacle(c, o, laneX(o.lane), BASEY - (o.s - camS), now); }
   }
   private checker(c: CanvasRenderingContext2D, s: number, camS: number, finish: boolean) {
@@ -150,12 +170,41 @@ export class RaceRenderer {
       c.save(); c.translate(x, y); c.rotate(Math.sin(o.id * 2) * 0.35);
       c.fillStyle = 'rgba(0,0,0,.27)'; c.fillRect(-12, -12, 32, 32); c.fillStyle = '#b9793a'; c.fillRect(-17, -17, 34, 34); c.fillStyle = '#d99a55'; c.fillRect(-14, -14, 28, 28);
       c.strokeStyle = '#8a5522'; c.lineWidth = 2; c.strokeRect(-14, -14, 28, 28); c.beginPath(); c.moveTo(-14, -14); c.lineTo(14, 14); c.moveTo(14, -14); c.lineTo(-14, 14); c.stroke(); c.restore();
+    } else if (o.type === 'husk') {
+      c.save(); c.translate(x, y); c.rotate(Math.sin(o.id * 3) * 1.2);
+      c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(6, 8, 17, 10, 0, 0, 6.2832); c.fill();
+      for (const [a, col] of [[-0.9, '#4f9d3a'], [0.9, '#5fb348'], [0, '#74c95a']] as const) {
+        c.save(); c.rotate(a); c.fillStyle = col; c.beginPath(); c.ellipse(0, -6, 7, 17, 0, 0, 6.2832); c.fill(); c.restore();
+      }
+      c.strokeStyle = '#e8d9a8'; c.lineWidth = 1.4;
+      for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(i * 2, 4); c.quadraticCurveTo(i * 5, -8, i * 7 + Math.sin(i + o.id) * 3, -20); c.stroke(); }
+      c.restore();
     } else {
       c.save(); c.translate(x, y); c.rotate(Math.sin(o.id) * 1.5);
       c.fillStyle = 'rgba(0,0,0,.27)'; c.beginPath(); c.ellipse(6, 8, 17, 8, 0, 0, 6.2832); c.fill();
       c.fillStyle = '#ffe033'; c.beginPath(); c.arc(0, 0, 15, 0.15 * Math.PI, 0.95 * Math.PI); c.arc(0, -4, 11, 0.95 * Math.PI, 0.15 * Math.PI, true); c.closePath(); c.fill();
       c.fillStyle = '#8a5a1c'; c.fillRect(-2, 10, 4, 4); c.restore();
     }
+  }
+  private pickup(c: CanvasRenderingContext2D, k: Pickup, x: number, y: number, now: number) {
+    const bob = Math.sin(now / 220 + k.id) * 3, g = 0.5 + 0.5 * Math.sin(now / 260 + k.id);
+    c.save(); c.translate(x, y + bob);
+    c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(5, 14 - bob, 13, 6, 0, 0, 6.2832); c.fill();
+    c.fillStyle = k.kind === 'corn' ? `rgba(255,200,40,${0.18 + 0.2 * g})` : `rgba(255,240,90,${0.18 + 0.2 * g})`;
+    c.beginPath(); c.arc(0, 0, 22 + g * 3, 0, 6.2832); c.fill();
+    if (k.kind === 'corn') {
+      c.rotate(-0.5);
+      c.fillStyle = '#5fb348'; c.beginPath(); c.ellipse(-5, 8, 5, 13, 0.35, 0, 6.2832); c.ellipse(5, 8, 5, 13, -0.35, 0, 6.2832); c.fill();
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.ellipse(0, -2, 8, 16, 0, 0, 6.2832); c.fill();
+      c.fillStyle = '#f0a91c'; for (let j = -3; j <= 2; j++) for (let i = -1; i <= 1; i++) { c.beginPath(); c.arc(i * 4, j * 4.4, 1.7, 0, 6.2832); c.fill(); }
+    } else {
+      c.rotate(0.5);
+      c.strokeStyle = '#ffe033'; c.lineCap = 'round'; c.lineWidth = 9;
+      for (const o of [-4, 4]) { c.beginPath(); c.arc(o, 0, 14, 0.9 * Math.PI, 0.1 * Math.PI, true); c.stroke(); }
+      c.strokeStyle = '#f0b800'; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, 14, 0.9 * Math.PI, 0.1 * Math.PI, true); c.stroke();
+      c.fillStyle = '#6b4a14'; c.beginPath(); c.arc(-14, 4, 2.6, 0, 6.2832); c.arc(14, 4, 2.6, 0, 6.2832); c.fill();
+    }
+    c.restore();
   }
   private tree(c: CanvasRenderingContext2D, x: number, y: number, r: number, c1: string, c2: string) {
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.arc(x + r * 0.5, y + r * 0.6, r, 0, 6.2832); c.fill();
