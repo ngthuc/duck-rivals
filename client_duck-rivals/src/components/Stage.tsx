@@ -8,12 +8,18 @@ export const stageScale = { k: 1 };
 export function Stage({ children }: { children: ReactNode }) {
   const [k, setK] = useState(1);
   useEffect(() => {
+    let lastW = 0, lastH = 0;
     const f = () => {
-      const vw = window.visualViewport?.width ?? innerWidth, vh = window.visualViewport?.height ?? innerHeight;
-      const s = Math.min(vw / 402, vh / 874); stageScale.k = s; setK(s);
+      const w = innerWidth, h = innerHeight;
+      const el = document.activeElement;
+      const typing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+      // Bàn phím ảo làm viewport thấp đi (cùng chiều rộng) → giữ nguyên tỉ lệ, không thu nhỏ giao diện.
+      if (typing && w === lastW && h < lastH) return;
+      lastW = w; lastH = h;
+      const s = Math.min(w / 402, h / 874); stageScale.k = s; setK(s);
     };
-    f(); addEventListener('resize', f); window.visualViewport?.addEventListener('resize', f);
-    return () => { removeEventListener('resize', f); window.visualViewport?.removeEventListener('resize', f); };
+    f(); addEventListener('resize', f); addEventListener('orientationchange', f);
+    return () => { removeEventListener('resize', f); removeEventListener('orientationchange', f); };
   }, []);
   return <div className="viewport"><div className="stage" style={{ transform: `translate(-50%,-50%) scale(${k})` }}>{children}</div></div>;
 }
