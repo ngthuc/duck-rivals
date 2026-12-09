@@ -46,7 +46,7 @@ export class RaceRenderer {
       const slip = e.type === 'peel' || e.type === 'husk';
       const cols = { peel: 'rgba(255,225,60,', husk: 'rgba(120,200,90,', rock: 'rgba(170,170,180,', crate: 'rgba(190,130,70,', duckie: 'rgba(255,215,50,' }[e.type];
       for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, v = 50 + Math.random() * 120; this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0.55, m: 0.55, r: 3 + Math.random() * 3, c: cols, solid: true }); }
-      if (e.id === this.pid) { this.shake = slip ? 5 : 9; this.onSelfHit?.(); this.texts.push({ x, y: y - 40, l: 0.9, t: slip ? 'TRƠN RỒI!' : 'ÚI!', c: slip ? '#fff27a' : '#ff6a7a' }); }
+      if (e.id === this.pid) { this.shake = slip ? 5 : 9; this.onSelfHit?.(); this.texts.push({ x, y: y - 40, l: 0.9, t: slip ? 'MẤT LÁI RỒI!' : 'ÚI!', c: slip ? '#fff27a' : '#ff6a7a' }); }
     } else if (e.k === 'pickup') {
       const x = RL + LW * (e.x + 0.5), y = BASEY - (e.s - camS), corn = e.kind === 'corn';
       if (e.id === this.pid) this.taken.add(e.item);
